@@ -1,0 +1,107 @@
+TEKİL KURULUM KONTROL MEKANİZMASI – TEKNİK DOKÜMANTASYON
+==========================================================
+
+UYGULAMA : Space Invaders OOP Edition
+VERSİYON : 1.0.0
+DİL      : Python 3.12
+
+
+AMAÇ
+----
+Aynı kurulum paketinin bir sisteme yalnızca bir kez kurulabilmesini
+sağlamak. Uygulama kaldırılsa dahi yeniden kurulum engellenir.
+
+
+NASIL ÇALIŞIR
+-------------
+Kurulum başlatıldığında installer.py iki kontrol yapar:
+
+  1. .install_lock dosyası mevcut mu?
+  2. Windows Registry kaydı mevcut mu?
+
+İkisinden biri mevcutsa kurulum engellenir ve kullanıcıya hata
+mesajı gösterilir. Her ikisi de yoksa kurulum tamamlanır ve her
+iki kayıt da yazılır.
+
+
+HWID (DONANIM KİMLİĞİ)
+-----------------------
+Kurulum sırasında makineye özgü bir HWID üretilir.
+Hostname, MAC adresi ve işlemci bilgisi birleştirilerek
+SHA-256 özeti alınır.
+
+  Örnek: HWID-A1B2C3-D4E5F6-G7H8I9-J0K1L2
+
+Kod:
+  raw  = hostname + "|" + mac_address + "|" + processor
+  hwid = SHA256(raw)[:24].upper()
+
+
+KATMAN 1 – LOCK DOSYASI
+------------------------
+Konum (Windows) : %APPDATA%\SpaceInvaders_InstallData\.install_lock
+Konum (Linux)   : ~/.spaceinvaders_installdata/.install_lock
+
+Dosya uygulama klasörü DIŞINDA tutulur. Böylece uygulama
+silindiğinde lock dosyası sistemde kalmaya devam eder.
+
+İçerik (JSON):
+  {
+    "app_name":     "SpaceInvadersOOP",
+    "hwid":         "HWID-...",
+    "install_date": "2025-01-15T14:32:00",
+    "lock_version": "1.0"
+  }
+
+
+KATMAN 2 – WINDOWS REGISTRY
+-----------------------------
+Anahtar : HKEY_CURRENT_USER\SOFTWARE\SpaceInvadersOOP
+Değerler : Installed, InstallDate, HWID, InstallPath
+
+Registry kaydı, lock dosyası silinse bile kurulumu engeller.
+Bu ikinci güvence katmanıdır.
+
+
+KATMAN 3 – OLAY GÜNLÜĞÜ
+------------------------
+Konum: lock dosyasıyla aynı dizinde install.log
+
+Her kurulum girişimi (başarılı veya engellenmiş) zaman
+damgasıyla birlikte bu dosyaya kaydedilir.
+
+
+KURULUM AKIŞI
+-------------
+  installer.py başlatıldı
+      |
+      |-- .install_lock var?  --> ENGELLE
+      |
+      |-- Registry kaydı var? --> ENGELLE
+      |
+      |-- Her ikisi de yok    --> Kuruluma devam et
+              |
+              |-- Dosyaları kopyala
+              |-- .install_lock yaz  (Katman 1)
+              |-- Registry kaydı ekle (Katman 2)
+              |-- install.log yaz     (Katman 3)
+
+
+NEDEN UYGULAMA SİLİNSE DE ÇALIŞIR
+-----------------------------------
+Geleneksel kurulum kontrolleri uygulama klasörünü kontrol eder.
+Klasör silinince kontrol devre dışı kalır.
+
+Bu tasarımda:
+  - Lock dosyası uygulama dışında, kullanıcı profili altındadır.
+  - Registry kaydı uygulama silme işleminden etkilenmez.
+  - Her iki kayıt da silinirse yeniden kurulum mümkün olur.
+    (Kasıtlı müdahale olmadan bu gerçekleşmez.)
+
+
+İLGİLİ DOSYALAR
+---------------
+  installer.py             --> Kurulum uygulaması
+    - HWIDGenerator        --> HWID üretimi
+    - InstallLockManager   --> Kilit kontrol ve yazma
+    - InstallerApp         --> GUI arayüzü
